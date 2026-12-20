@@ -127,6 +127,11 @@ track_hough_seeding::track_hough_seeding() : interface("HOUGH Options") {
                        po::value(&hough_config.nn_model_path)
                            ->default_value(hough_config.nn_model_path),
                        "ONNX model of the peak filter");
+
+  m_desc.add_options()("peaks_output",
+                       po::value(&hough_config.peaks_output)
+                           ->default_value(hough_config.peaks_output),
+                       "CSV file for the Hough peaks and the network decision");
 }
 
 track_hough_seeding::operator hough_seeding_config() const {
@@ -221,6 +226,8 @@ std::unique_ptr<configuration_printable> track_hough_seeding::as_printable()
 
   cat->add_child(std::make_unique<configuration_kv_pair>(
       "nn_model_path", hough_config.nn_model_path));
+  cat->add_child(std::make_unique<configuration_kv_pair>(
+      "peaks_output", hough_config.peaks_output));
 
   return cat;
 }

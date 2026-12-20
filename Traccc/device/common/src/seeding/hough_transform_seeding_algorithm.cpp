@@ -11,6 +11,7 @@
 
 #include <bitset>
 #include <cstddef>
+#include <fstream>
 #include <limits>
 
 namespace traccc::device {
@@ -29,6 +30,8 @@ auto hough_transform_seeding_algorithm::operator()(
     const edm::measurement_collection::const_view& measurements,
     const edm::spacepoint_collection::const_view& spacepoints) const
     -> output_type {
+  const unsigned int event = m_config.peaks_output.empty() ? 0 : m_event++;
+
   // Get the number of space points. In an asynchronous way if possible.
   edm::spacepoint_collection::const_view::size_type n_spacepoints = 0u;
   if (mr().host) {
@@ -249,6 +252,38 @@ auto hough_transform_seeding_algorithm::operator()(
 
   evaluate_nn_kernel(evaluate_nn_payload{
       .n_images = total_maxima, .scores = scores, .nn_outcome = nn_outcome});
+
+  if (!m_config.peaks_output.empty()) {
+    auto to_host = [&](const auto& buffer, auto value) {
+      vecmem::vector<decltype(value)> v =
+          (mr().host != nullptr) ? vecmem::vector<decltype(value)>(mr().host)
+                                 : vecmem::vector<decltype(value)>();
+      copy()(buffer, v)->wait();
+      return v;
+    };
+    const auto x = to_host(maxima_x_value, scalar{0});
+    const auto confidence = to_host(scores, scalar{0});
+    std::ofstream peaks_out(m_config.peaks_output, std::ios::app);
+    if (peaks_out.tellp() == 0) {
+      peaks_out << "event,wedge,col,row,qopt,confidence\n";
+    }
+    unsigned int k = 0;
+    for (unsigned int w = 0; w < n_slices; ++w) {
+      if (maxima_sizes_host[w] == 0) {
+        continue;
+      }
+      std::vector<global_index_t> idx(maxima_sizes_host[w]);
+      copy()(vecmem::data::vector_view<const global_index_t>(
+                 maxima_sizes_host[w], maxima_global_index.host_ptr()[w].ptr()),
+             vecmem::get_data(idx))
+          ->wait();
+      for (const global_index_t g : idx) {
+        peaks_out << event << ',' << w << ',' << g / n_rows << ',' << g % n_rows
+                  << ',' << x[k] << ',' << confidence[2 * k + 1] << '\n';
+        ++k;
+      }
+    }
+  }
 
   // ---------------------------------------------------
   // Count and find the contributing hits

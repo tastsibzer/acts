@@ -304,6 +304,7 @@ class hough_transform_seeding_algorithm
 
   config_type m_config;
   peak_filter m_peak_filter;
+  mutable unsigned int m_event = 0;
 };
 
 }  // namespace traccc::device

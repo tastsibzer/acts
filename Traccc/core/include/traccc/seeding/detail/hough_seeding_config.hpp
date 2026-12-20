@@ -39,6 +39,7 @@ struct hough_seeding_config {
                                                 5, 5, 5, 5, 5, 5, 5};
   unsigned long long module_veto = (1ULL << 7) | (1ULL << 8) | (1ULL << 9);
   std::string nn_model_path;
+  std::string peaks_output;
 
   static constexpr unsigned int invalid =
       std::numeric_limits<unsigned int>::max();
